@@ -21,7 +21,7 @@ private class FakeEntryDao(private val entries: List<EntryEntity>) : EntryDao {
         id: Long,
         title: String,
         text: String,
-        emotion: String,
+        emotion: String?,
         emotionIntensity: Int,
         embedding: ByteArray
     ): Unit = error("not used in this test")

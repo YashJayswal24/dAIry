@@ -1,6 +1,7 @@
 package com.yashjayswal.dairy.data.repository
 
 import com.yashjayswal.dairy.ai.embedding.EmbeddingEngine
+import com.yashjayswal.dairy.data.backup.DiaryBackup
 import com.yashjayswal.dairy.data.local.dao.EntryDao
 import com.yashjayswal.dairy.data.local.entity.EntryEntity
 import com.yashjayswal.dairy.data.local.toByteArray
@@ -44,11 +45,40 @@ class EntryRepository(
     // what the entry currently says, not what it said when first saved.
     suspend fun update(id: Long, title: String, text: String, emotion: Emotion, emotionIntensity: Int) {
         val embedding = embeddingEngine.embed(embeddableText(title, text))
-        entryDao.update(id, title, text, emotion.name, emotionIntensity, embedding.toByteArray())
+        // UNKNOWN is only a placeholder: pass null so the original stored mood is kept.
+        val storedEmotion = emotion.takeIf { it != Emotion.UNKNOWN }?.name
+        entryDao.update(id, title, text, storedEmotion, emotionIntensity, embedding.toByteArray())
     }
 
     suspend fun delete(id: Long) {
         entryDao.delete(id)
+    }
+
+    suspend fun exportBackup(): String =
+        DiaryBackup.encode(entryDao.getAllForSearch().map { it.toDomain() })
+
+    data class ImportResult(val added: Int, val skippedDuplicates: Int)
+
+    // Skips entries already present (same date + text), so importing the same
+    // file twice is harmless. Every entry is embedded before anything is
+    // written, so a missing/broken embedding model fails the import without
+    // a half-imported diary.
+    suspend fun importBackup(json: String): ImportResult {
+        val incoming = DiaryBackup.decode(json)
+        val existing = entryDao.getAllForSearch().map { it.createdAt to it.text }.toHashSet()
+        val fresh = incoming.filter { existing.add(it.createdAt to it.text) }
+        val rows = fresh.map {
+            EntryEntity(
+                title = it.title,
+                text = it.text,
+                emotion = it.emotion,
+                emotionIntensity = it.emotionIntensity,
+                createdAt = it.createdAt,
+                embedding = embeddingEngine.embed(embeddableText(it.title, it.text)).toByteArray()
+            )
+        }
+        rows.forEach { entryDao.insert(it) }
+        return ImportResult(added = rows.size, skippedDuplicates = incoming.size - rows.size)
     }
 
     private fun embeddableText(title: String, text: String): String =
@@ -58,7 +88,8 @@ class EntryRepository(
         id = id,
         title = title,
         text = text,
-        emotion = Emotion.valueOf(emotion),
+        emotion = Emotion.fromStored(emotion),
+        storedEmotion = emotion,
         emotionIntensity = emotionIntensity,
         createdAt = createdAt,
         embedding = embedding.toFloatArray()

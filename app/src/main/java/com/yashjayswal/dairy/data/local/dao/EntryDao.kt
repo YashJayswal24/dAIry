@@ -18,17 +18,18 @@ interface EntryDao {
     @Query("SELECT * FROM entries")
     suspend fun getAllForSearch(): List<EntryEntity>
 
+    // emotion = null keeps the stored mood (used for UNKNOWN placeholders).
     // createdAt is deliberately left untouched -- editing an entry
     // changes what it says, not when it was written.
     @Query(
-        "UPDATE entries SET title = :title, text = :text, emotion = :emotion, " +
+        "UPDATE entries SET title = :title, text = :text, emotion = COALESCE(:emotion, emotion), " +
             "emotionIntensity = :emotionIntensity, embedding = :embedding WHERE id = :id"
     )
     suspend fun update(
         id: Long,
         title: String,
         text: String,
-        emotion: String,
+        emotion: String?,
         emotionIntensity: Int,
         embedding: ByteArray
     )

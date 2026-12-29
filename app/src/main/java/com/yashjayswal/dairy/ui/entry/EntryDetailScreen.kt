@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yashjayswal.dairy.data.repository.EntryRepository
 import com.yashjayswal.dairy.domain.model.DiaryEntry
+import com.yashjayswal.dairy.ui.common.intensityLabel
 import com.yashjayswal.dairy.ui.common.EmotionAvatarButton
 import com.yashjayswal.dairy.ui.common.EmotionPickerSheet
 import com.yashjayswal.dairy.ui.common.PlainTextField
@@ -74,7 +75,7 @@ fun EntryDetailScreen(
     var title by remember(entry.id) { mutableStateOf(entry.title) }
     var text by remember(entry.id) { mutableStateOf(entry.text) }
     var emotion by remember(entry.id) { mutableStateOf(entry.emotion) }
-    var intensity by remember(entry.id) { mutableFloatStateOf(entry.emotionIntensity.toFloat()) }
+    var intensity by remember(entry.id) { mutableFloatStateOf(entry.sliderIntensity()) }
     var isSaving by remember(entry.id) { mutableStateOf(false) }
     var errorMessage by remember(entry.id) { mutableStateOf<String?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -155,7 +156,7 @@ fun EntryDetailScreen(
                         title = entry.title
                         text = entry.text
                         emotion = entry.emotion
-                        intensity = entry.emotionIntensity.toFloat()
+                        intensity = entry.sliderIntensity()
                         isEditing = false
                         errorMessage = null
                     },
@@ -168,7 +169,11 @@ fun EntryDetailScreen(
                         errorMessage = null
                         coroutineScope.launch {
                             try {
-                                entryRepository.update(entry.id, title, text, emotion, intensity.roundToInt())
+                                // Untouched slider keeps the stored value, so an out-of-range
+                                // intensity from a backup survives editing only the text.
+                                val newIntensity = intensity.roundToInt()
+                                    .takeIf { it != entry.sliderIntensity().roundToInt() } ?: entry.emotionIntensity
+                                entryRepository.update(entry.id, title, text, emotion, newIntensity)
                                 isEditing = false
                             } catch (e: Exception) {
                                 errorMessage = e.message ?: "Failed to save changes."
@@ -189,7 +194,7 @@ fun EntryDetailScreen(
             Text(entry.displayTitle(), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(4.dp))
             Text(
-                "${entry.emotion.label()} · ${entry.emotionIntensity}/5",
+                "${entry.emotion.label()} · ${intensityLabel(entry.emotionIntensity)}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -273,3 +278,5 @@ private fun DiaryEntry.monthYearWeekdayString(): String {
     val weekday = date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
     return "$month, ${date.year} · $weekday"
 }
+
+private fun DiaryEntry.sliderIntensity(): Float = emotionIntensity.coerceIn(1, 5).toFloat()

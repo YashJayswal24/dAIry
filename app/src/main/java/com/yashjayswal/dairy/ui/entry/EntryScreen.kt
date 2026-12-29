@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.yashjayswal.dairy.data.repository.EntryRepository
 import com.yashjayswal.dairy.domain.model.DiaryEntry
+import com.yashjayswal.dairy.ui.common.intensityLabel
 import com.yashjayswal.dairy.ui.common.displayTitle
 import com.yashjayswal.dairy.ui.common.emoji
 import com.yashjayswal.dairy.ui.common.label
@@ -131,7 +132,7 @@ private fun EntryCard(entry: DiaryEntry, onClick: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text(
                 "${entry.emotion.emoji()} ${entry.emotion.label()} · " +
-                    "${entry.emotionIntensity}/5 · ${formatDate(entry.createdAt)}",
+                    "${intensityLabel(entry.emotionIntensity)} · ${formatDate(entry.createdAt)}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

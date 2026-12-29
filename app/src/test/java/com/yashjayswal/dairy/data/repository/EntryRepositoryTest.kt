@@ -30,7 +30,7 @@ private class FakeEntryDao : EntryDao {
         id: Long,
         title: String,
         text: String,
-        emotion: String,
+        emotion: String?,
         emotionIntensity: Int,
         embedding: ByteArray
     ) {
@@ -39,7 +39,7 @@ private class FakeEntryDao : EntryDao {
             inserted[index] = inserted[index].copy(
                 title = title,
                 text = text,
-                emotion = emotion,
+                emotion = emotion ?: inserted[index].emotion,
                 emotionIntensity = emotionIntensity,
                 embedding = embedding
             )
@@ -155,5 +155,41 @@ class EntryRepositoryTest {
         repository.delete(id)
 
         assertEquals(emptyList<EntryEntity>(), dao.inserted)
+    }
+
+    @Test
+    fun `import adds new entries, skips duplicates, and is safe to repeat`() = runTest {
+        val source = EntryRepository(FakeEntryDao(), FakeEmbeddingEngine(floatArrayOf(1f)))
+        source.save("A", "first", Emotion.JOY, 4, createdAt = 1_000)
+        source.save("", "second", Emotion.SADNESS, 2, createdAt = 2_000)
+        val backup = source.exportBackup()
+
+        val dao = FakeEntryDao()
+        val target = EntryRepository(dao, FakeEmbeddingEngine(floatArrayOf(9f)))
+        target.save("", "second", Emotion.SADNESS, 2, createdAt = 2_000)
+
+        assertEquals(EntryRepository.ImportResult(added = 1, skippedDuplicates = 1), target.importBackup(backup))
+        assertEquals(EntryRepository.ImportResult(added = 0, skippedDuplicates = 2), target.importBackup(backup))
+        val imported = dao.inserted.single { it.text == "first" }
+        assertEquals("A", imported.title)
+        assertEquals("JOY", imported.emotion)
+        assertEquals(1_000L, imported.createdAt)
+    }
+
+    @Test
+    fun `import writes nothing when embedding fails`() = runTest {
+        val backup = EntryRepository(FakeEntryDao(), FakeEmbeddingEngine(floatArrayOf(1f)))
+            .apply { save("", "a", Emotion.JOY, 1, createdAt = 1); save("", "b", Emotion.JOY, 1, createdAt = 2) }
+            .exportBackup()
+        val dao = FakeEntryDao()
+        var calls = 0
+        val failing = object : EmbeddingEngine {
+            override suspend fun embed(text: String): FloatArray =
+                if (++calls == 2) error("model missing") else floatArrayOf(1f)
+        }
+
+        runCatching { EntryRepository(dao, failing).importBackup(backup) }
+
+        assertEquals(0, dao.inserted.size)
     }
 }

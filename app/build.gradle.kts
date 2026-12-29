@@ -108,6 +108,8 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    // Android ships org.json, but JVM unit tests only see a stub of it.
+    testImplementation("org.json:json:20240303")
 
     // Instrumented tests: run on a real device/emulator (needed for anything
     // that touches actual MediaPipe/on-device inference — see

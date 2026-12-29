@@ -38,6 +38,7 @@ import com.kizitonwose.calendar.core.DayPosition
 import com.kizitonwose.calendar.core.OutDateStyle
 import com.yashjayswal.dairy.domain.model.DiaryEntry
 import com.yashjayswal.dairy.data.repository.EntryRepository
+import com.yashjayswal.dairy.ui.common.intensityLabel
 import com.yashjayswal.dairy.ui.common.displayTitle
 import com.yashjayswal.dairy.ui.common.emoji
 import com.yashjayswal.dairy.ui.common.label
@@ -200,7 +201,7 @@ private fun DayEntryCard(entry: DiaryEntry, onClick: () -> Unit) {
             Text(entry.text, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
             Spacer(Modifier.height(6.dp))
             Text(
-                "${entry.emotion.emoji()} ${entry.emotion.label()} · ${entry.emotionIntensity}/5",
+                "${entry.emotion.emoji()} ${entry.emotion.label()} · ${intensityLabel(entry.emotionIntensity)}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

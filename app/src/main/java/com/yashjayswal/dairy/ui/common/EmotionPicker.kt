@@ -57,7 +57,7 @@ fun EmotionPickerSheet(selected: Emotion, onSelect: (Emotion) -> Unit, onDismiss
             columns = GridCells.Fixed(4),
             modifier = Modifier.fillMaxWidth().padding(16.dp)
         ) {
-            items(Emotion.entries) { option ->
+            items(Emotion.selectable) { option ->
                 EmotionGridItem(
                     emotion = option,
                     isSelected = option == selected,
